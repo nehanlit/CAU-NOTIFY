@@ -49,6 +49,8 @@ type = "link_board"
 url = "https://econ.cau.ac.kr/news/notice/"
 id_pattern = 'mod=document&(?:amp;)?uid=(\d+)'
 always_tags = ["경제학부"]
+# 사이트 인증서 문제(중간 인증서 누락)로 GitHub에서 접속 실패 → 해결 전까지 꺼둠
+enabled = false
 
 
 # ─────────────────────────────────────────────

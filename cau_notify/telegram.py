@@ -14,6 +14,9 @@ class TelegramError(Exception):
 
 class Telegram:
     def __init__(self, token: str | None, chat_id: str | None, dry_run: bool = False):
+        # Secrets pasted from a phone often carry a trailing newline or spaces.
+        token = "".join((token or "").split()) or None
+        chat_id = "".join((chat_id or "").split()) or None
         if not dry_run and not (token and chat_id):
             raise TelegramError(
                 "TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID 가 설정되지 않았어요. "
