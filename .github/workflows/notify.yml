@@ -1,0 +1,57 @@
+name: CAU 공지 알림
+
+on:
+  schedule:
+    # 10분마다 (UTC 기준이지만 "몇 분마다"라서 상관없음).
+    # GitHub 사정에 따라 몇 분~십몇 분 늦게 실행될 수 있음.
+    # 비공개(private) 저장소라면 무료 사용량(월 2,000분) 때문에 "*/30 * * * *" 로 바꾸세요.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "run = 새 글 확인 / test = 텔레그램 연결 테스트 / preview = 게시판별 최신 글 미리보기"
+        type: choice
+        options: [run, test, preview]
+        default: run
+
+permissions:
+  contents: write  # state/seen.json 을 저장소에 커밋하기 위해 필요
+
+concurrency:
+  group: cau-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 공지 확인
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m cau_notify ${{ inputs.mode || 'run' }}
+
+      - name: 확인한 글 목록 저장
+        # 알림 일부만 보내고 실패해도, 이미 보낸 글은 저장해서 중복 알림을 막음
+        if: always() && (inputs.mode || 'run') == 'run'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/
+          if git diff --cached --quiet; then
+            echo "변경 없음"
+            exit 0
+          fi
+          git commit -q -m "state: 확인한 공지 업데이트"
+          for i in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
